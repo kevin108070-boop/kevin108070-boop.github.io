@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <title>釣具專門店</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    /* ========== 基本樣式 ========== */
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #2e7d32;
+      color: #f5f5f5;
+      scroll-behavior: smooth;
+      transition: background-color 0.3s, color 0.3s;
+    }
+    header {
+      background: #1b5e20;
+      padding: 1rem;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    nav h1 {
+      margin: 0;
+      font-size: 1.5rem;
+    }
+    nav ul {
+      list-style: none;
+      display: flex;
+      gap: 20px;
+      padding: 0;
+      margin: 0;
+    }
+    nav ul li a {
+      color: inherit;
+      text-decoration: none;
+      font-weight: bold;
+      transition: color 0.3s;
+    }
+    nav ul li a:hover {
+      color: #a5d6a7;
+    }
+    .darkmode-toggle {
+      cursor: pointer;
+      padding: 0.5rem;
+      background: #388e3c;
+      border: none;
+      border-radius: 5px;
+      color: #f5f5f5;
+      font-size: 0.9rem;
+    }
+
+    section {
+      padding: 60px 20px;
+      max-width: 1000px;
+      margin: auto;
+    }
+    section h2 {
+      font-size: 2rem;
+      border-bottom: 2px solid #a5d6a7;
+      padding-bottom: 10px;
+      margin-bottom: 20px;
+    }
+    img {
+      max-width: 100%;
+      border-radius: 10px;
+      transition: transform 0.3s;
+    }
+    img:hover {
+      transform: scale(1.05);
+    }
+    .product-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+    .product-item {
+      background: #388e3c;
+      padding: 10px;
+      border-radius: 8px;
+      flex: 1 1 calc(33% - 20px);
+    }
+    .product-item h3 {
+      margin-top: 0;
+    }
+    @media (max-width: 768px) {
+      .product-item {
+        flex: 1 1 100%;
+      }
+    }
+    footer {
+      text-align: center;
+      background-color: #1b5e20;
+      padding: 20px;
+      margin-top: 40px;
+    }
+
+    .fade-in {
+      animation: fadeIn 1.2s ease-in;
+    }
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(30px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* ========== 輪播圖 ========== */
+    .slideshow-container {
+      position: relative;
+      max-width: 1000px;
+      margin: auto;
+      overflow: hidden;
+    }
+    .slides {
+      display: none;
+      width: 100%;
+    }
+    .slideshow-container img {
+      width: 100%;
+      border-radius: 10px;
+    }
+    .prev, .next {
+      cursor: pointer;
+      position: absolute;
+      top: 50%;
+      width: auto;
+      padding: 16px;
+      margin-top: -22px;
+      color: #f5f5f5;
+      font-weight: bold;
+      font-size: 18px;
+      transition: 0.3s;
+      border-radius: 0 3px 3px 0;
+      user-select: none;
+    }
+    .next {
+      right: 0;
+      border-radius: 3px 0 0 3px;
+    }
+    .prev:hover, .next:hover {
+      background-color: rgba(0,0,0,0.5);
+    }
+    .dot-container {
+      text-align: center;
+      padding: 10px;
+      background: transparent;
+    }
+    .dot {
+      cursor: pointer;
+      height: 15px;
+      width: 15px;
+      margin: 0 4px;
+      background-color: #bbb;
+      border-radius: 50%;
+      display: inline-block;
+      transition: background-color 0.3s;
+    }
+    .active-dot {
+      background-color: #717171;
+    }
+
+    /* ========== 回到頂部按鈕 ========== */
+    #btn-top {
+      display: none;
+      position: fixed;
+      bottom: 30px;
+      right: 30px;
+      z-index: 100;
+      border: none;
+      outline: none;
+      background-color: #388e3c;
+      color: white;
+      cursor: pointer;
+      padding: 10px 15px;
+      border-radius: 50%;
+      font-size: 18px;
+    }
+    #btn-top:hover {
+      background-color: #2e7d32;
+    }
+
+    /* ========== 客戶評論 ========== */
+    .reviews {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .review-item {
+      background: #388e3c;
+      padding: 15px;
+      border-radius: 8px;
+    }
+    .review-item p {
+      margin: 0.5em 0;
+    }
+
+    /* ========== FAQ 區塊 ========== */
+    .faq-item {
+      margin-bottom: 15px;
+    }
+    .faq-question {
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .faq-answer {
+      display: none;
+      margin-top: 5px;
+      padding-left: 15px;
+    }
+
+    /* ========== 夜間模式樣式 ========== */
+    body.darkmode {
+      background-color: #121212;
+      color: #e0e0e0;
+    }
+    body.darkmode header {
+      background-color: #0d370f;
+    }
+    body.darkmode footer {
+      background-color: #0d370f;
+    }
+    body.darkmode .product-item {
+      background: #2e7d32;
+    }
+    body.darkmode .review-item {
+      background: #2e7d32;
+    }
+    body.darkmode .faq-answer {
+      color: #cccccc;
+    }
+    body.darkmode .darkmode-toggle {
+      background: #1b5e20;
+    }
+
+  </style>
+</head>
+<body>
+
+  <header>
+    <nav>
+      <h1>🎣 釣具專門店</h1>
+      <ul>
+        <li><a href="#home">首頁</a></li>
+        <li><a href="#slideshow">最新消息</a></li>
+        <li><a href="#products">商品介紹</a></li>
+        <li><a href="#about">品牌故事</a></li>
+        <li><a href="#fishing-spots">釣場介紹</a></li>
+        <li><a href="#info">購物須知</a></li>
+        <li><a href="#faq">FAQ</a></li>
+        <li><a href="#reviews">客戶評論</a></li>
+        <li><a href="#contact">聯絡我們</a></li>
+      </ul>
+      <button class="darkmode-toggle" id="toggle-dark">夜間模式</button>
+    </nav>
+  </header>
+
+  <!-- 首頁 -->
+  <section id="home" class="fade-in">
+    <h2>歡迎來到釣具專門店</h2>
+    <p>我們提供各式專業釣魚裝備，無論你是新手還是釣魚高手，都能在這裡找到心儀器材。</p>
+    <img src="https://images.unsplash.com/photo-1620757744220-4535cc55e5d7?auto=format&fit=crop&w=1200&q=80" alt="釣魚 banner" />
+  </section>
+
+  <!-- 最新消息 / 輪播圖 -->
+  <section id="slideshow" class="fade-in">
+    <h2>最新消息</h2>
+    <div class="slideshow-container">
+      <div class="slides">
+        <img src="https://images.unsplash.com/photo-1565986069892-0ce8d3c1d1ac?auto=format&fit=crop&w=1200&q=80" alt="新聞 1">
+      </div>
+      <div class="slides">
+        <img src="https://images.unsplash.com/photo-1567603247149-6b1e95e9abfa?auto=format&fit=crop&w=1200&q=80" alt="新聞 2">
+      </div>
+      <div class="slides">
+        <img src="https://images.unsplash.com/photo-1574333752105-4c380f4d4bcd?auto=format&fit=crop&w=1200&q=80" alt="新聞 3">
+      </div>
+      <a class="prev" onclick="plusSlides(-1)">❮</a>
+      <a class="next" onclick="plusSlides(1)">❯</a>
+    </div>
+    <div class="dot-container">
+      <span class="dot" onclick="currentSlide(1)"></span>
+      <span class="dot" onclick="currentSlide(2)"></span>
+      <span class="dot" onclick="currentSlide(3)"></span>
+    </div>
+  </section>
+
+  <!-- 商品介紹 -->
+  <section id="products" class="fade-in">
+    <h2>商品介紹</h2>
+
+    <h3>釣竿</h3>
+    <div class="product-grid">
+      <div class="product-item">
+        <h3>碳纖釣竿 X1</h3>
+        <img src="https://images.unsplash.com/photo-1625220211091-8e98e1e35053?auto=format&fit=crop&w=600&q=60" alt="釣竿">
+        <p>高強度碳纖維釣竿，適合淡水釣魚。</p>
+      </div>
+      <div class="product-item">
+        <h3>玻璃纖維竿 G2</h3>
+        <img src="https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=600&q=60" alt="釣竿2">
+        <p>堅固耐用，適合大魚與海釣。</p>
+      </div>
+    </div>
+
+    <h3>捲線器</h3>
+    <div class="product-grid">
+      <div class="product-item">
+        <h3>鋁合金捲線器 R5</h3>
+        <img src="https://images.unsplash.com/photo-1559070153-20b13c073fa3?auto=format&fit=crop&w=600&q=60" alt="捲線器">
+        <p>滑順拉力設計，適合長時間使用。</p>
+      </div>
+    </div>
+
+    <h3>餌料</h3>
+    <div class="product-grid">
+      <div class="product-item">
+        <h3>擬真軟餌 B3</h3>
+        <img src="https://images.unsplash.com/photo-1629408675402-2872a60b9fc7?auto=format&fit=crop&w=600&q=60" alt="魚餌">
+        <p>模擬小魚動作，引誘魚類上鉤。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 品牌故事 -->
+  <section id="about" class="fade-in">
+    <h2>品牌故事</h2>
+    <p>釣具專門店創立於 2010 年，由一群熱愛垂釣的朋友創立，秉持「提供高品質裝備、服務釣魚愛好者」的信念。我們從小型配件到專業釣竿，一直努力追求卓越。</p>
+    <img src="https://images.unsplash.com/photo-1625395224121-8d89b772dfef?auto=format&fit=crop&w=1200&q=80" alt="品牌故事圖" />
+  </section>
+
+  <!-- 釣場介紹 -->
+  <section id="fishing-spots" class="fade-in">
+    <h2>釣場介紹</h2>
+    <p>我們精選了幾個台灣熱門釣場供您參考：</p>
+    <ul>
+      <li><strong>蘭潭水庫</strong> — 湖光山色，適合淡水釣魚新手。</li>
+      <li><strong>東海岸港口</strong> — 海釣好點，鱸魚、黑鲷常見。</li>
+      <li><strong>嘉義魚池</strong> — 山區溪流，適合溪釣體驗。</li>
+    </ul>
+    <img src="https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=1200&q=80" alt="釣場風景">
+  </section>
+
+  <!-- 購物須知 -->
+  <section id="info" class="fade-in">
+    <h2>購物須知</h2>
+    <ul>
+      <li><strong>付款方式：</strong> 支援信用卡、Line Pay、ATM 轉帳。</li>
+      <li><strong>運費說明：</strong> 全館消費滿 NT$1000 免運，未滿者酌收 NT$80。</li>
+      <li><strong>退換貨政策：</strong> 商品七天內可申請退貨，請保持商品完整包裝且無使用痕跡。</li>
+      <li><strong>出貨時間：</strong> 訂單成立後 1–3 個工作天內出貨。</li>
+      <li><strong>客服時間：</strong> 平日 09:00–18:00 提供回覆。</li>
+    </ul>
+  </section>
+
+  <!-- FAQ 常見問題 -->
+  <section id="faq" class="fade-in">
+    <h2>FAQ 常見問題</h2>
+    <div class="faq-item">
+      <div class="faq-question">Q1：如何查詢訂單進度？</div>
+      <div class="faq-answer">登入會員後至「訂單查詢」頁面輸入訂單編號即可。</div>
+    </div>
+    <div class="faq-item">
+      <div class="faq-question">Q2：商品可以換尺寸或規格嗎？</div>
+      <div class="faq-answer">可以，請在七天內聯絡客服，我們將協助處理換貨。</div>
+    </div>
+    <div class="faq-item">
+      <div class="faq-question">Q3：運費多少？</div>
+      <div class="faq-answer">滿 NT$1000 免運，未滿酌收 NT$80 運費。</div>
+    </div>
+  </section>
+
+  <!-- 客戶評論 -->
+  <section id="reviews" class="fade-in">
+    <h2>客戶評論</h2>
+    <div class="reviews">
+      <div class="review-item">
+        <p>⭐️⭐️⭐️⭐️⭐️</p>
+        <p>「釣竿很輕但很穩定，用了好幾次都沒問題！」 — 小明</p>
+      </div>
+      <div class="review-item">
+        <p>⭐️⭐️⭐️⭐️</p>
+        <p>「客服回應快速，出貨也快，值得推薦。」 — 小華</p>
+      </div>
+      <div class="review-item">
+        <p>⭐️⭐️⭐️⭐️⭐️</p>
+        <p>「餌料模擬效果很好，魚上鉤率提升不少！」 — 小美</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 聯絡我們 / 登入表單 / 地圖 -->
+  <section id="contact" class="fade-in">
+    <h2>聯絡我們</h2>
+    <p>若有任何問題或建議，歡迎與我們聯繫：</p>
+    <p><strong>Email：</strong> service@fishingstore.com</p>
+    <p><strong>電話：</strong> 02-1234-5678</p>
+    <p><strong>地址：</strong> 台北市中正區釣魚路 88 號</p>
+
+    <h3>使用者登入</h3>
+    <form id="login-form">
+      <label for="user">帳號 / Email：</label><br />
+      <input type="text" id="user" name="user" placeholder="輸入帳號或 Email" /><br />
+      <label for="pwd">密碼：</label><br />
+      <input type="password" id="pwd" name="pwd" placeholder="輸入密碼" /><br /><br />
+      <button type="submit">登入</button>
+      <button type="button" onclick="alert('註冊功能尚未實作')">註冊</button>
+    </form>
+
+    <h3>我們在哪裡（地圖）</h3>
+    <div style="width: 100%; height: 300px;">
+      <iframe
+        width="100%"
+        height="100%"
+        frameborder="0" style="border:0"
+        src="https://www.google.com/maps/embed/v1/place?key=YOUR_GOOGLE_MAPS_API_KEY&q=台北市中正區釣魚路+88號"
+        allowfullscreen>
+      </iframe>
+    </div>
+
+    <h3>追蹤我們</h3>
+    <p>
+      <a href="#" style="color: inherit; margin-right: 15px;">FB</a>
+      <a href="#" style="color: inherit; margin-right: 15px;">IG</a>
+      <a href="#" style="color: inherit; margin-right: 15px;">LINE</a>
+    </p>
+
+  </section>
+
+  <button id="btn-top" title="回到頂部">↑</button>
+
+  <footer>
+    <p>© 2025 釣具專門店 Fishing Gear Store. All rights reserved.</p>
+  </footer>
+
+  <script>
+    // ========== 輪播圖 JS ========== 
+    let slideIndex = 1;
+    showSlides(slideIndex);
+
+    function plusSlides(n) {
+      showSlides(slideIndex += n);
+    }
+    function currentSlide(n) {
+      showSlides(slideIndex = n);
+    }
+    function showSlides(n) {
+      let i;
+      let slides = document.getElementsByClassName("slides");
+      let dots = document.getElementsByClassName("dot");
+      if (n > slides.length) { slideIndex = 1 }
+      if (n < 1) { slideIndex = slides.length }
+      for (i = 0; i < slides.length; i++) {
+        slides[i].style.display = "none";
+      }
+      for (i = 0; i < dots.length; i++) {
+        dots[i].className = dots[i].className.replace(" active-dot", "");
+      }
+      slides[slideIndex - 1].style.display = "block";
+      dots[slideIndex - 1].className += " active-dot";
+    }
+
+    // ========== FAQ 展開 / 收合 ========== 
+    const faqItems = document.querySelectorAll(".faq-item");
+    faqItems.forEach(item => {
+      item.querySelector(".faq-question").addEventListener("click", () => {
+        const ans = item.querySelector(".faq-answer");
+        if (ans.style.display === "block") {
+          ans.style.display = "none";
+        } else {
+          ans.style.display = "block";
+        }
+      });
+    });
+
+    // ========== 回到頂部按鈕 ========== 
+    const btnTop = document.getElementById("btn-top");
+    window.onscroll = function() { scrollFunction(); };
+    function scrollFunction() {
+      if (document.body.scrollTop > 300 || document.documentElement.scrollTop > 300) {
+        btnTop.style.display = "block";
+      } else {
+        btnTop.style.display = "none";
+      }
+    }
+    btnTop.addEventListener("click", () => {
+      document.body.scrollTop = 0;
+      document.documentElement.scrollTop = 0;
+    });
+
+    // ========== 夜間模式切換 ========== 
+    const toggle = document.getElementById("toggle-dark");
+    toggle.addEventListener("click", () => {
+      document.body.classList.toggle("darkmode");
+    });
+
+    // ========== 登入表單 submit 假動作 ========== 
+    document.getElementById("login-form").addEventListener("submit", function(e) {
+      e.preventDefault();
+      alert("登入功能暫未啟用（範例）");
+    });
+  </script>
+</body>
