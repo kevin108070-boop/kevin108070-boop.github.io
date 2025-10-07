@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>羽毛球拍購物網（示範）- 進銷存系統</title>
+  <style>
+    /* 簡潔現代化樣式（單一檔案） */
+    :root{--accent:#0b74de;--muted:#6b7280;--card:#fff;--bg:#f4f6f8}
+    *{box-sizing:border-box;font-family: system-ui,-apple-system, 'Segoe UI', Roboto, 'Noto Sans TC', 'Microsoft JhengHei', sans-serif}
+    body{margin:0;background:var(--bg);color:#111}
+    header{background:linear-gradient(90deg,#072146 0%, #0b4f87 100%);color:#fff;padding:18px 24px;display:flex;align-items:center;justify-content:space-between}
+    header h1{margin:0;font-size:18px}
+    .container{max-width:1100px;margin:20px auto;padding:0 16px}
+    .grid{display:grid;gap:16px}
+    .cols-3{grid-template-columns:1fr 360px}
+    .card{background:var(--card);padding:14px;border-radius:10px;box-shadow:0 6px 18px rgba(12,24,48,0.06)}
+    .product{display:flex;gap:12px;align-items:center}
+    .product img{width:96px;height:64px;object-fit:contain;border-radius:6px;background:#fafafa;padding:8px;border:1px solid #eee}
+    .btn{background:var(--accent);color:#fff;padding:8px 12px;border-radius:8px;border:0;cursor:pointer}
+    .btn.secondary{background:#e6eefb;color:var(--accent)}
+    .muted{color:var(--muted);font-size:13px}
+    input,select,textarea{padding:8px;border-radius:6px;border:1px solid #ddd;width:100%}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px;border-bottom:1px solid #f0f2f5;text-align:left}
+    .small{font-size:13px}
+    .flex{display:flex;gap:8px;align-items:center}
+    .right{text-align:right}
+    .badge{background:#f0f4ff;color:var(--accent);padding:4px 8px;border-radius:999px;font-weight:600}
+    footer{padding:18px;text-align:center;color:var(--muted);font-size:13px}
+    /* admin panel */
+    .admin-row{display:flex;gap:8px;align-items:center}
+    .low-stock{color:#b45309;font-weight:700}
+    @media (max-width:900px){.cols-3{grid-template-columns:1fr} .product img{width:80px;height:56px}}
+  </style>
+</head>
+<body>
+<header>
+  <h1>羽毛球拍購物網 — 示範版（進銷存）</h1>
+  <div class="flex">
+    <div id="cartSummary" class="card" style="padding:8px 12px;background:rgba(255,255,255,0.08);">購物車：<span id="cartCount">0</span> 件</div>
+    <button class="btn secondary" id="btnAdminToggle">切換 管理/前台</button>
+  </div>
+</header>
+
+<div class="container">
+  <div class="grid cols-3">
+    <!-- 左：產品/前台 -->
+    <section class="card" id="storeSection">
+      <h2>商品總覽 <span class="muted small">(示範資料可編輯)</span></h2>
+      <div class="muted small">搜尋 / 篩選：</div>
+      <div style="display:flex;gap:8px;margin:8px 0;">
+        <input id="searchInput" placeholder="輸入型號/品牌/關鍵字" />
+        <select id="filterBrand"><option value="">全部品牌</option></select>
+      </div>
+
+      <div id="productList"></div>
+
+      <hr />
+      <h3>購物車</h3>
+      <div id="cartList" class="muted small">購物車目前為空。</div>
+      <div style="margin-top:8px" class="right">
+        <button class="btn" id="checkoutBtn">結帳（建立訂單）</button>
+      </div>
+    </section>
+
+    <!-- 右：管理面板 -> 進銷存 -->
+    <aside class="card" id="adminSection" style="display:none">
+      <h2>管理面板（進銷存）</h2>
+      <div class="muted small">快速操作：</div>
+      <div style="margin-top:8px">
+        <button class="btn" id="btnAddSample">加入示範商品</button>
+        <button class="btn secondary" id="exportBtn">匯出報表（JSON）</button>
+      </div>
+
+      <hr />
+      <h3>新增 / 編輯 商品</h3>
+      <form id="productForm">
+        <input type="hidden" id="prodId" />
+        <label>型號 (name)</label>
+        <input id="prodName" required />
+        <label>品牌 (brand)</label>
+        <input id="prodBrand" />
+        <label>價格 (price)</label>
+        <input id="prodPrice" type="number" min="0" step="0.01" required />
+        <label>庫存數量 (stock)</label>
+        <input id="prodStock" type="number" min="0" step="1" required />
+        <label>圖片 URL (可留空)</label>
+        <input id="prodImage" />
+        <div style="margin-top:8px" class="admin-row">
+          <button class="btn" type="submit">儲存商品</button>
+          <button class="btn secondary" id="btnClearForm" type="button">清除</button>
+        </div>
+      </form>
+
+      <hr />
+      <h3>商品庫存</h3>
+      <div style="max-height:240px;overflow:auto;margin-top:8px">
+        <table id="inventoryTable">
+          <thead><tr><th>型號</th><th>品牌</th><th>價錢</th><th>庫存</th><th>操作</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <hr />
+      <h3>銷售紀錄</h3>
+      <div style="max-height:160px;overflow:auto;font-size:13px" id="ordersLog">尚無訂單。</div>
+    </aside>
+  </div>
+
+  <div style="margin-top:18px" class="card">
+    <h3>系統說明（使用說明）</h3>
+    <ul>
+      <li>本範例為單檔 HTML + JavaScript，全部資料儲存在瀏覽器 localStorage（示範用）。</li>
+      <li>具有前台購物、購物車、結帳（建立訂單）與管理面板，可以新增/編輯商品、調整庫存、瀏覽銷售紀錄與匯出 JSON。</li>
+      <li>你可以把此檔另存為 .html 在本機開啟，或進一步連接後端 API 以支援多人與持久化。</li>
+    </ul>
+  </div>
+</div>
+
+<footer>示範系統 — 羽毛球拍專賣 &mdash; (前台 + 進銷存) 範例</footer>
+
+<script>
+// ---- 簡單進銷存 + 購物車系統（全部在瀏覽器端） ----
+const STORAGE_KEYS = {PRODUCTS:'badminton_products_v1', ORDERS:'badminton_orders_v1', CART:'badminton_cart_v1'}
+
+// 初始示範商品
+const sampleProducts = [
+  {id:genId(), name:'Yonex Astrox 99 Pro', brand:'Yonex', price:5990, stock:12, image:''},
+  {id:genId(), name:'Victor Jetspeed S12', brand:'Victor', price:4890, stock:8, image:''},
+  {id:genId(), name:'Li-Ning 3D Calibar 900', brand:'Li-Ning', price:5290, stock:5, image:''}
+]
+
+// 工具
+function genId(){return 'p_'+Math.random().toString(36).slice(2,9)}
+function load(key){try{return JSON.parse(localStorage.getItem(key))||null}catch(e){return null}}
+function save(key,data){localStorage.setItem(key,JSON.stringify(data))}
+
+// 取得/初始化
+let products = load(STORAGE_KEYS.PRODUCTS) || sampleProducts.slice()
+let orders = load(STORAGE_KEYS.ORDERS) || []
+let cart = load(STORAGE_KEYS.CART) || []
+
+// UI 元素
+const productList = document.getElementById('productList')
+const inventoryTableBody = document.querySelector('#inventoryTable tbody')
+const ordersLog = document.getElementById('ordersLog')
+const cartList = document.getElementById('cartList')
+const cartCount = document.getElementById('cartCount')
+const checkoutBtn = document.getElementById('checkoutBtn')
+const exportBtn = document.getElementById('exportBtn')
+const btnAddSample = document.getElementById('btnAddSample')
+const btnAdminToggle = document.getElementById('btnAdminToggle')
+const adminSection = document.getElementById('adminSection')
+const storeSection = document.getElementById('storeSection')
+const filterBrand = document.getElementById('filterBrand')
+const searchInput = document.getElementById('searchInput')
+
+// product form
+const productForm = document.getElementById('productForm')
+const prodId = document.getElementById('prodId')
+const prodName = document.getElementById('prodName')
+const prodBrand = document.getElementById('prodBrand')
+const prodPrice = document.getElementById('prodPrice')
+const prodStock = document.getElementById('prodStock')
+const prodImage = document.getElementById('prodImage')
+const btnClearForm = document.getElementById('btnClearForm')
+
+// 初始化 UI
+renderBrandFilter(); renderProducts(); renderInventory(); renderCart(); renderOrdersLog(); updateCartSummary()
+
+// 事件
+btnAdminToggle.addEventListener('click',()=>{adminSection.style.display = adminSection.style.display==='none'?'block':'none'})
+btnAddSample.addEventListener('click',()=>{products = products.concat(sampleProducts.map(p=>({...p,id:genId()}))); persistProducts(); renderProducts(); renderInventory(); renderBrandFilter();})
+exportBtn.addEventListener('click',()=>{const dump={products,orders,cart}; const data = JSON.stringify(dump,null,2); downloadText('report.json',data)})
+
+searchInput.addEventListener('input',()=>renderProducts())
+filterBrand.addEventListener('change',()=>renderProducts())
+
+productForm.addEventListener('submit',e=>{
+  e.preventDefault();
+  const id = prodId.value || genId()
+  const item = {id, name:prodName.value.trim(), brand:prodBrand.value.trim(), price:parseFloat(prodPrice.value)||0, stock:parseInt(prodStock.value)||0, image:prodImage.value.trim()}
+  const idx = products.findIndex(p=>p.id===id)
+  if(idx>=0) products[idx]=item; else products.unshift(item)
+  persistProducts(); renderProducts(); renderInventory(); renderBrandFilter(); clearForm();
+})
+
+btnClearForm.addEventListener('click',clearForm)
+
+checkoutBtn.addEventListener('click',()=>{
+  if(cart.length===0){alert('購物車為空');return}
+  // 建立訂單，扣庫存
+  const order = {id:'o_'+Date.now(), createdAt:new Date().toISOString(), items:cart.map(c=>({id:c.id,name:c.name,price:c.price,qty:c.qty})), total:cart.reduce((s,i)=>s+i.price*i.qty,0)}
+  // 扣庫存
+  let insufficient = []
+  for(const ci of cart){
+    const p = products.find(x=>x.id===ci.id)
+    if(!p || p.stock < ci.qty) insufficient.push(ci.name)
+  }
+  if(insufficient.length){alert('庫存不足: '+insufficient.join(', '));return}
+  cart.forEach(ci=>{const p=products.find(x=>x.id===ci.id); p.stock -= ci.qty})
+  orders.unshift(order); cart=[]; persistAll(); renderProducts(); renderInventory(); renderOrdersLog(); renderCart(); updateCartSummary(); alert('結帳完成：訂單編號 '+order.id)} )
+
+// ---- render functions ----
+function renderProducts(){
+  const q = searchInput.value.trim().toLowerCase()
+  const brand = filterBrand.value
+  const list = products.filter(p=>(!brand||p.brand===brand) && (!q || (p.name+p.brand).toLowerCase().includes(q)))
+  if(list.length===0) productList.innerHTML = '<div class="muted">沒有符合的商品。</div>'
+  else productList.innerHTML = list.map(p=>{
+    return `<div class="product card" style="margin-bottom:10px">
+      <img src="${p.image||'https://dummyimage.com/200x120/eeeeee/222&text=Racket'}" alt="${escapeHtml(p.name)}">
+      <div style="flex:1">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-weight:700">${escapeHtml(p.name)}</div>
+            <div class="muted small">${escapeHtml(p.brand)} • NT$ ${Number(p.price).toLocaleString()}</div>
+          </div>
+          <div class="right">
+            <div class="muted small">庫存: ${p.stock>5?p.stock:`<span class=\"low-stock\">${p.stock}</span>`}</div>
+            <div style="margin-top:6px" class="flex">
+              <input type="number" min="1" value="1" id="qty_${p.id}" style="width:68px;padding:6px">
+              <button class="btn" onclick="addToCart('${p.id}')">加入購物車</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`
+  }).join('')
+}
+
+function renderInventory(){
+  inventoryTableBody.innerHTML = products.map(p=>{
+    return `<tr>
+      <td>${escapeHtml(p.name)}</td>
+      <td>${escapeHtml(p.brand)}</td>
+      <td>NT$ ${Number(p.price).toLocaleString()}</td>
+      <td>${p.stock}</td>
+      <td>
+        <button class="btn secondary" onclick="editProduct('${p.id}')">編輯</button>
+        <button class="btn" onclick="adjustStockPrompt('${p.id}')">出/入庫</button>
+        <button class="btn secondary" onclick="deleteProduct('${p.id}')">刪除</button>
+      </td>
+    </tr>`
+  }).join('')
+}
+
+function renderOrdersLog(){
+  if(orders.length===0){ordersLog.innerText='尚無訂單。';return}
+  ordersLog.innerHTML = orders.map(o=>{
+    return `<div style="padding:8px;border-bottom:1px solid #f3f5f7">
+      <div style="display:flex;justify-content:space-between"><div><strong>${o.id}</strong> <span class="muted small">${new Date(o.createdAt).toLocaleString()}</span></div><div>NT$ ${Number(o.total).toLocaleString()}</div></div>
+      <div class="muted small">${o.items.map(i=>i.name+ ' x'+i.qty).join(' , ')}</div>
+    </div>`
+  }).join('')
+}
+
+function renderCart(){
+  if(cart.length===0){cartList.innerHTML='購物車目前為空。'; cartCount.innerText='0'; return}
+  cartList.innerHTML = `<table><thead><tr><th>商品</th><th>單價</th><th>數量</th><th>小計</th><th></th></tr></thead><tbody>` + cart.map(c=>{
+    return `<tr>
+      <td>${escapeHtml(c.name)}</td>
+      <td>NT$ ${Number(c.price).toLocaleString()}</td>
+      <td><input type="number" min="1" value="${c.qty}" style="width:72px" onchange="changeCartQty('${c.id}',this.value)"></td>
+      <td>NT$ ${Number(c.price*c.qty).toLocaleString()}</td>
+      <td><button class="btn secondary" onclick="removeFromCart('${c.id}')">移除</button></td>
+    </tr>`
+  }).join('') + `</tbody></table><div class="right" style="margin-top:8px">總計：NT$ ${Number(cart.reduce((s,i)=>s+i.price*i.qty,0)).toLocaleString()}</div>`
+  cartCount.innerText = cart.reduce((s,i)=>s+i.qty,0)
+}
+
+function updateCartSummary(){cartCount.innerText = cart.reduce((s,i)=>s+i.qty,0)}
+
+// ---- 操作函式（供 HTML onclick 呼叫） ----
+window.addToCart = function(id){
+  const p = products.find(x=>x.id===id); if(!p) return alert('商品不存在')
+  const qtyEl = document.getElementById('qty_'+id)
+  let qty = qtyEl?parseInt(qtyEl.value)||1:1
+  if(qty<=0) qty=1
+  if(p.stock < qty) return alert('庫存不足')
+  const ex = cart.find(c=>c.id===id)
+  if(ex){ ex.qty += qty } else { cart.push({id:p.id,name:p.name,price:p.price,qty}) }
+  persistCart(); renderCart(); updateCartSummary();
+}
+
+window.changeCartQty = function(id, val){
+  const v = parseInt(val)||1
+  const c = cart.find(x=>x.id===id); if(!c) return
+  const p = products.find(x=>x.id===id)
+  if(p && v>p.stock){alert('庫存不足'); return}
+  c.qty = v
+  cart = cart.filter(x=>x.qty>0)
+  persistCart(); renderCart(); updateCartSummary();
+}
+
+window.removeFromCart = function(id){cart = cart.filter(c=>c.id!==id); persistCart(); renderCart(); updateCartSummary();}
+
+window.editProduct = function(id){const p = products.find(x=>x.id===id); if(!p) return; prodId.value=p.id; prodName.value=p.name; prodBrand.value=p.brand; prodPrice.value=p.price; prodStock.value=p.stock; prodImage.value=p.image}
+
+window.adjustStockPrompt = function(id){const p = products.find(x=>x.id===id); if(!p) return; const delta = prompt('輸入正數為入庫、負數為出庫 (目前庫存:'+p.stock+')', '0'); if(delta===null) return; const n = parseInt(delta)||0; p.stock = Math.max(0, p.stock + n); persistProducts(); renderInventory(); renderProducts();}
+
+window.deleteProduct = function(id){if(!confirm('確定刪除此商品？')) return; products = products.filter(p=>p.id!==id); persistProducts(); renderInventory(); renderProducts(); renderBrandFilter();}
+
+// ---- persistence ----
+function persistProducts(){save(STORAGE_KEYS.PRODUCTS,products)}
+function persistOrders(){save(STORAGE_KEYS.ORDERS,orders)}
+function persistCart(){save(STORAGE_KEYS.CART,cart)}
+function persistAll(){persistProducts(); persistOrders(); persistCart()}
+
+function downloadText(filename, text){const blob=new Blob([text],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename; a.click(); URL.revokeObjectURL(a.href)}
+
+// ---- helper UI ----
+function clearForm(){prodId.value='';prodName.value='';prodBrand.value='';prodPrice.value='';prodStock.value='';prodImage.value=''}
+function escapeHtml(str){if(!str) return ''; return String(str).replace(/[&<>\"]+/g, s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[s]||s))}
+
+function renderBrandFilter(){const brands = Array.from(new Set(products.map(p=>p.brand).filter(Boolean)))
+  filterBrand.innerHTML = '<option value="">全部品牌</option>' + brands.map(b=>`<option value="${b}">${b}</option>`).join('')
+}
+
+function downloadState(){return JSON.stringify({products,orders,cart},null,2)}
+
+// small helpers
+function persistInitial(){ if(!load(STORAGE_KEYS.PRODUCTS)){save(STORAGE_KEYS.PRODUCTS,products)} if(!load(STORAGE_KEYS.ORDERS)){save(STORAGE_KEYS.ORDERS,orders)} if(!load(STORAGE_KEYS.CART)){save(STORAGE_KEYS.CART,cart)} }
+persistInitial()
+
+// render again to make sure UI up-to-date
+renderBrandFilter(); renderProducts(); renderInventory(); renderCart(); renderOrdersLog();
+
+</script>
+</body>
+</html>
