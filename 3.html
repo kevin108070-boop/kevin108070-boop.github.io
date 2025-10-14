@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>關稅敏感度定價 App（示範 HTML 單檔）</title>
+  <meta name="description" content="針對關稅不確定情境，計算腳踏車售價與成本敏感度的示範 App（單頁 HTML）。" />
+  <style>
+    :root{--bg:#0b1220;--card:#0f1724;--accent:#00b3a6;--muted:#93a3ad;--radius:10px}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto;min-height:100vh;background:linear-gradient(180deg,#061018,#081224);color:#e7f0f4;padding:18px}
+    .container{max-width:1100px;margin:0 auto}
+    h1{margin:0 0 12px;font-size:20px}
+    .grid{display:grid;grid-template-columns:1fr 420px;gap:16px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));padding:14px;border-radius:var(--radius);box-shadow:0 6px 20px rgba(2,6,23,0.6)}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input,select{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    .row{display:flex;gap:8px}
+    .btn{display:inline-block;padding:8px 12px;border-radius:8px;font-weight:700;text-decoration:none;border:none;cursor:pointer}
+    .btn-primary{background:var(--accent);color:#012}
+    .btn-outline{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+    table{width:100%;border-collapse:collapse;margin-top:8px}
+    th,td{padding:8px;border-bottom:1px dashed rgba(255,255,255,0.03);font-size:13px}
+    th{color:var(--muted);text-align:left}
+    .small{font-size:13px;color:var(--muted)}
+    .market-list{max-height:180px;overflow:auto;margin-top:6px}
+    .output{background:rgba(0,0,0,0.25);padding:10px;border-radius:8px;margin-top:8px}
+    .flex{display:flex;gap:8px;align-items:center}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    .kbd{background:rgba(255,255,255,0.03);padding:4px 8px;border-radius:6px;font-size:12px}
+    @media (max-width:980px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>關稅敏感度定價 App（示範）</h1>
+    <p class="small">這是一個可執行的單檔 HTML MVP 示範：支援多市場試算、CSV 批次匯入/匯出、可設定動態觸發規則與保存情境。請在本機開啟使用。</p>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h3>單品試算器</h3>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div>
+              <label>SKU / 型號<input id="sku" placeholder="例如：DFOLD-2025"></label>
+            </div>
+            <div>
+              <label>貨幣<select id="currency"><option value="TWD">TWD</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
+            </div>
+          </div>
+
+          <label>基本成本 (CostBase)
+            <input id="costBase" type="number" value="10000" step="0.01">
+          </label>
+
+          <label>其他成本 (運費、保險等)
+            <input id="otherCosts" type="number" value="500" step="0.01">
+          </label>
+
+          <div class="row">
+            <div style="flex:1">
+              <label>目標毛利率 (%)
+                <input id="targetMargin" type="number" value="30" step="0.1">
+              </label>
+            </div>
+            <div style="width:120px">
+              <label>Buffer (%)
+                <input id="bufferPct" type="number" value="3" step="0.1">
+              </label>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+            <button id="calcSingle" class="btn btn-primary">計算售價</button>
+            <button id="saveScenario" class="btn btn-outline">儲存情境</button>
+            <button id="resetSingle" class="btn btn-outline">重設</button>
+          </div>
+
+          <div id="singleResult" class="output small" aria-live="polite">尚未試算。</div>
+
+          <hr style="border:none;border-top:1px dashed rgba(255,255,255,0.04);margin:12px 0">
+
+          <h4>多市場比較 / 關稅設定</h4>
+          <div class="flex">
+            <input id="marketName" placeholder="市場名稱，例如：EU" style="flex:1">
+            <input id="marketFx" placeholder="匯率 (1 = 原幣轉本幣)" style="width:140px">
+            <input id="marketTariff" placeholder="關稅%" style="width:120px">
+            <button id="addMarket" class="btn btn-outline">加入</button>
+          </div>
+
+          <div class="market-list card" id="marketsContainer" style="margin-top:8px;padding:8px;max-height:160px;overflow:auto"></div>
+
+          <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+            <button id="compareBtn" class="btn btn-primary">進行比較 (選中的市場)</button>
+            <button id="clearMarkets" class="btn btn-outline">清除市場</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h3>批次 SKU 處理</h3>
+          <p class="small">上傳 CSV (Header: sku,cost_base,other_costs,currency)</p>
+          <input id="csvFile" type="file" accept=".csv">
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button id="batchCalc" class="btn btn-primary">批次試算(使用目前市場設定)</button>
+            <button id="downloadCsv" class="btn btn-outline">匯出結果 CSV</button>
+          </div>
+          <div id="batchResult" class="output small">尚無批次資料。</div>
+        </div>
+
+      </div>
+
+      <aside>
+        <div class="card">
+          <h3>規則引擎 & 動態觸發</h3>
+          <p class="small">設定監控條件，若關稅或匯率變動超過設定值，系統會標記為需要檢視。</p>
+
+          <label>觸發條件：關稅變動超過 (%)
+            <input id="triggerTariffPct" type="number" value="5" step="0.1">
+          </label>
+          <label>觸發條件：匯率變動超過 (%)
+            <input id="triggerFxPct" type="number" value="5" step="0.1">
+          </label>
+
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button id="runRules" class="btn btn-primary">檢查規則</button>
+            <button id="saveRules" class="btn btn-outline">儲存規則</button>
+          </div>
+
+          <div id="rulesOutput" class="output small">尚未執行規則檢查。</div>
+
+          <hr style="border:none;border-top:1px dashed rgba(255,255,255,0.04);margin:12px 0">
+
+          <h4>已儲存情境</h4>
+          <div id="savedScenarios" class="small"></div>
+
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h3>操作說明</h3>
+          <ol class="small">
+            <li>輸入單品成本與目標毛利，按「計算售價」。</li>
+            <li>在多市場區加入不同市場（匯率與關稅），勾選要比較的市場後按「進行比較」。</li>
+            <li>可上傳 CSV 批次計算，計算結果可匯出 CSV。</li>
+            <li>規則引擎可設定匯率/關稅變動敏感度，供內部監控使用。</li>
+          </ol>
+        </div>
+      </aside>
+    </div>
+
+    <footer style="margin-top:12px;color:var(--muted);font-size:13px">示範版 - 可修改為與後端 API 串接 / 與 ERP 整合。保存於 localStorage 僅示範用途。</footer>
+  </div>
+
+  <script>
+    // 精準計算工具函式（避免浮點誤差，保留兩位小數）
+    function toNum(v){return Number(String(v||0).replace(/,/g,''))}
+    function round2(n){return Math.round((Number(n)||0)*100)/100}
+
+    function calcPrice({costBase, otherCosts, fxRate, tariffRate, vatRate=0, paymentFeePct=0, bufferPct=0, targetMarginPct=30}){
+      // Step-by-step (digit-by-digit style implicit via arithmetic with rounding at each step for clarity)
+      const C0 = round2(toNum(costBase) + toNum(otherCosts)); // 成本合計
+      const C_local = round2(C0 * toNum(fxRate)); // 匯率換算
+      const tariffAmount = round2(C_local * toNum(tariffRate) / 100);
+      const taxedCost = round2(C_local + tariffAmount);
+      const afterVat = round2(taxedCost * (1 + toNum(vatRate)/100));
+      const afterPayment = round2(afterVat * (1 + toNum(paymentFeePct)/100));
+      const effectiveCost = round2(afterPayment * (1 + toNum(bufferPct)/100));
+      const denom = 1 - toNum(targetMarginPct)/100;
+      const suggestedPrice = denom <= 0 ? Infinity : round2(effectiveCost / denom);
+      return {C0,C_local,tariffAmount,taxedCost,afterVat,afterPayment,effectiveCost,suggestedPrice};
+    }
+
+    // UI helpers
+    function el(id){return document.getElementById(id)}
+
+    // Market management
+    let markets = [];
+    function renderMarkets(){
+      const c = el('marketsContainer'); c.innerHTML='';
+      markets.forEach((m,idx)=>{
+        const div = document.createElement('div');
+        div.style.display='flex'; div.style.justifyContent='space-between'; div.style.alignItems='center'; div.style.padding='6px';
+        div.innerHTML = `<div><input type=checkbox data-idx='${idx}' id='mcb_${idx}' checked> <strong>${m.name}</strong> &nbsp;<span class='small' style='color:var(--muted)'>fx:${m.fx} tariff:${m.tariff}%</span></div>`;
+        const btns = document.createElement('div');
+        const del = document.createElement('button'); del.textContent='移除'; del.className='btn btn-outline';
+        del.onclick = ()=>{markets.splice(idx,1);renderMarkets();};
+        btns.appendChild(del);
+        div.appendChild(btns);
+        c.appendChild(div);
+      });
+    }
+
+    el('addMarket').addEventListener('click', ()=>{
+      const name = el('marketName').value.trim() || ('Mkt'+(markets.length+1));
+      const fx = parseFloat(el('marketFx').value) || 1;
+      const tariff = parseFloat(el('marketTariff').value) || 0;
+      markets.push({name,fx,tariff});
+      el('marketName').value=''; el('marketFx').value=''; el('marketTariff').value='';
+      renderMarkets();
+    });
+    el('clearMarkets').addEventListener('click', ()=>{markets=[];renderMarkets();});
+
+    // Single calculation
+    el('calcSingle').addEventListener('click', ()=>{
+      const payload = {
+        costBase: toNum(el('costBase').value),
+        otherCosts: toNum(el('otherCosts').value),
+        fxRate: 1, // single calc uses per-market when comparing
+        tariffRate: 0,
+        vatRate: 0,
+        paymentFeePct: 0,
+        bufferPct: toNum(el('bufferPct').value),
+        targetMarginPct: toNum(el('targetMargin').value)
+      };
+      const res = calcPrice(payload);
+      el('singleResult').innerHTML = `<strong>建議售價：</strong> NT$ ${res.suggestedPrice.toLocaleString()}<br>
+        <div class='small' style='margin-top:6px'>明細：<br>
+        成本合計: NT$ ${res.C0.toLocaleString()}，稅後成本: NT$ ${res.taxedCost.toLocaleString()}，含手續/Buffer 後成本: NT$ ${res.effectiveCost.toLocaleString()}</div>`;
+    });
+
+    el('resetSingle').addEventListener('click', ()=>{el('sku').value='';el('costBase').value=10000;el('otherCosts').value=500;el('targetMargin').value=30;el('bufferPct').value=3;el('singleResult').textContent='尚未試算。'});
+
+    // Compare selected markets
+    el('compareBtn').addEventListener('click', ()=>{
+      if (markets.length===0){el('singleResult').textContent='請先加入至少一個市場。';return}
+      const checkedIdx = [];
+      markets.forEach((m,i)=>{const cb = document.querySelector('#mcb_'+i); if(cb && cb.checked) checkedIdx.push(i)});
+      if(checkedIdx.length===0){el('singleResult').textContent='請勾選至少一個市場。';return}
+      const costBase = toNum(el('costBase').value); const otherCosts = toNum(el('otherCosts').value);
+      const margin = toNum(el('targetMargin').value); const buffer = toNum(el('bufferPct').value);
+      let out = '<strong>多市場比較結果</strong><table><tr><th>市場</th><th>稅後成本</th><th>含Buffer成本</th><th>建議售價</th></tr>';
+      checkedIdx.forEach(i=>{
+        const m = markets[i];
+        const r = calcPrice({costBase,otherCosts,fxRate:m.fx,tariffRate:m.tariff,bufferPct:buffer,targetMarginPct:margin});
+        out += `<tr><td>${m.name}</td><td>NT$ ${r.taxedCost.toLocaleString()}</td><td>NT$ ${r.effectiveCost.toLocaleString()}</td><td>NT$ ${r.suggestedPrice.toLocaleString()}</td></tr>`;
+      });
+      out += '</table>';
+      el('singleResult').innerHTML = out;
+    });
+
+    // Batch CSV handling
+    let batchData = [];
+    el('csvFile').addEventListener('change', (e)=>{
+      const f = e.target.files[0]; if(!f) return; const reader = new FileReader();
+      reader.onload = (ev)=>{
+        const text = ev.target.result; parseCsv(text);
+      }; reader.readAsText(f);
+    });
+
+    function parseCsv(txt){
+      const rows = txt.split(/\r?\n/).filter(r=>r.trim());
+      const header = rows[0].split(',').map(h=>h.trim().toLowerCase());
+      batchData = [];
+      for(let i=1;i<rows.length;i++){
+        const cols = rows[i].split(','); if(cols.length<1) continue;
+        const obj = {};
+        header.forEach((h,idx)=>{obj[h]=cols[idx]!==undefined?cols[idx].trim():''});
+        batchData.push(obj);
+      }
+      el('batchResult').textContent = `已載入 ${batchData.length} 筆 SKU。`;
+    }
+
+    el('batchCalc').addEventListener('click', ()=>{
+      if(batchData.length===0){el('batchResult').textContent='請先上傳 CSV。';return}
+      if(markets.length===0){el('batchResult').textContent='請先加入至少一個市場以供試算。';return}
+      // use first market as default or calculate for all markets
+      const results = [];
+      const margin = toNum(el('targetMargin').value); const buffer = toNum(el('bufferPct').value);
+      batchData.forEach(row=>{
+        const costBase = toNum(row['cost_base']||row['costbase']||row['cost']||0);
+        const otherCosts = toNum(row['other_costs']||row['othercosts']||row['other']||0);
+        const sku = row['sku']||row['model']||'';
+        markets.forEach(m=>{
+          const r = calcPrice({costBase,otherCosts,fxRate:m.fx,tariffRate:m.tariff,bufferPct:buffer,targetMarginPct:margin});
+          results.push({sku,market:m.name,costBase,otherCosts,tariff:m.tariff,fx:m.fx,suggestedPrice:r.suggestedPrice});
+        });
+      });
+      // save in memory
+      batchData.results = results;
+      el('batchResult').innerHTML = `已產生 ${results.length} 筆試算結果。可按「匯出結果 CSV」。`;
+    });
+
+    el('downloadCsv').addEventListener('click', ()=>{
+      const res = batchData.results; if(!res || res.length===0){alert('尚無批次結果');return}
+      const hdr = ['sku','market','costBase','otherCosts','tariff','fx','suggestedPrice'];
+      const lines = [hdr.join(',')];
+      res.forEach(r=>{lines.push([r.sku,r.market,r.costBase,r.otherCosts,r.tariff,r.fx,r.suggestedPrice].join(','))});
+      const blob = new Blob([lines.join('\n')],{type:'text/csv'});
+      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download='price_results.csv'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    // Rules engine (simple comparison vs. stored baseline)
+    function saveToStorage(key,val){localStorage.setItem(key,JSON.stringify(val))}
+    function readFromStorage(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch(e){return null}}
+
+    el('saveRules').addEventListener('click', ()=>{
+      const r = {tariffPct:toNum(el('triggerTariffPct').value),fxPct:toNum(el('triggerFxPct').value)};
+      saveToStorage('pricing_rules',r); el('rulesOutput').textContent='規則已儲存於 localStorage。';
+    });
+
+    el('runRules').addEventListener('click', ()=>{
+      const rules = readFromStorage('pricing_rules') || {tariffPct:toNum(el('triggerTariffPct').value),fxPct:toNum(el('triggerFxPct').value)};
+      // baseline: save current market values as baseline if none exist
+      const baseline = readFromStorage('markets_baseline') || markets.map(m=>({name:m.name,fx:m.fx,tariff:m.tariff}));
+      if(!readFromStorage('markets_baseline')) saveToStorage('markets_baseline',baseline);
+      const alerts = [];
+      markets.forEach(m=>{
+        const b = baseline.find(bb=>bb.name===m.name);
+        if(!b)return;
+        const tariffDeltaPct = Math.abs((m.tariff - b.tariff)/((b.tariff||0.0001)) * 100);
+        const fxDeltaPct = Math.abs((m.fx - b.fx)/((b.fx||0.0001)) * 100);
+        if(tariffDeltaPct >= rules.tariffPct) alerts.push(`${m.name} 關稅變動 ${round2(tariffDeltaPct)}% (門檻 ${rules.tariffPct}%)`);
+        if(fxDeltaPct >= rules.fxPct) alerts.push(`${m.name} 匯率變動 ${round2(fxDeltaPct)}% (門檻 ${rules.fxPct}%)`);
+      });
+      el('rulesOutput').innerHTML = alerts.length?('<strong>警示：</strong><br>'+alerts.join('<br>')):'無異常變動。 (基準已儲存)';
+    });
+
+    // Scenario save/load
+    el('saveScenario').addEventListener('click', ()=>{
+      const sc = {
+        sku:el('sku').value || 'unsaved', costBase:toNum(el('costBase').value), otherCosts:toNum(el('otherCosts').value), targetMargin:toNum(el('targetMargin').value), buffer:toNum(el('bufferPct').value), markets
+      };
+      const list = readFromStorage('scenarios') || [];
+      list.push(sc); saveToStorage('scenarios',list); renderScenarios();
+    });
+    function renderScenarios(){const list = readFromStorage('scenarios')||[]; const d = el('savedScenarios'); d.innerHTML=''; list.forEach((s,i)=>{const div=document.createElement('div');div.style.padding='6px 0';div.innerHTML=`<strong>${s.sku}</strong> （成本：${s.costBase}） <button class='btn btn-outline' data-i='${i}'>載入</button> <button class='btn btn-outline' data-i2='${i}'>刪除</button>`; d.appendChild(div)});
+      d.querySelectorAll('button[data-i]').forEach(b=>b.addEventListener('click',e=>{const i=e.target.getAttribute('data-i'); const s=(readFromStorage('scenarios')||[])[i]; if(s){el('sku').value=s.sku;el('costBase').value=s.costBase;el('otherCosts').value=s.otherCosts;el('targetMargin').value=s.targetMargin;el('bufferPct').value=s.buffer; markets = s.markets || []; renderMarkets();}}));
+      d.querySelectorAll('button[data-i2]').forEach(b=>b.addEventListener('click',e=>{const i=e.target.getAttribute('data-i2'); const arr=readFromStorage('scenarios')||[]; arr.splice(i,1); saveToStorage('scenarios',arr); renderScenarios();}));
+    }
+    // init
+    renderScenarios();
+    renderMarkets();
+
+  </script>
+</body>
+</html>
